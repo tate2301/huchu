@@ -193,9 +193,7 @@ describe("an extension's layout, figures and people", () => {
     const reading = await readExtensionNav(context, manager);
     expect(reading.badges).toEqual({ "/fixture/runs": "3" });
     expect(reading.home).toBe("/fixture/runs");
-    // The till is left out of their sidebar, so off their phone too; core's rows are not the extension's to hide.
-    expect(reading.hidden).toEqual(["/fixture/gate/till"]);
-    expect(reading.phone).toEqual(["fixture.runs-open"]);
+    expect(reading.phone).toEqual(["fixture.runs-open", "fixture.till"]);
   });
 
   it("drops a start page the person may not open", async () => {
@@ -206,7 +204,7 @@ describe("an extension's layout, figures and people", () => {
   it("keeps the sidebar when an extension's figures fail", async () => {
     const failing = { id: "fixture", badges: async () => { throw new Error("down"); }, persona: async () => { throw new Error("down"); } };
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await readExtensionNav(context, manager, [failing, { id: "fixture", hidden: async () => { throw new Error("down"); } }])).toEqual({ badges: {}, home: null, phone: [], hidden: [] });
+    expect(await readExtensionNav(context, manager, [failing])).toEqual({ badges: {}, home: null, phone: [] });
     spy.mockRestore();
   });
 });
