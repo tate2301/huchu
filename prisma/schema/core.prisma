@@ -461,6 +461,10 @@ model CompanyVertical {
   id        String   @id @default(uuid())
   companyId String
   vertical  Vertical
+  /// SU-Map: "A workspace that runs several verticals gets several tracks, in
+  /// the order the owner picks." Start's flow writes it; the plan and the hub
+  /// read it back.
+  position  Int      @default(0)
   addedAt   DateTime @default(now())
   company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
@@ -5202,6 +5206,10 @@ enum RetailBusinessType {
 model RetailShopProfile {
   companyId          String             @id
   businessType       RetailBusinessType @default(GENERAL)
+  /// SU-Retail-1: the kind the owner picked ("Grocery", "Hardware", …). The
+  /// licence class is `businessType` (a bottle store is LIQUOR); this echoes
+  /// the board's own word back, so the aside and the Home card can draw it.
+  shopKind           String?
   /// Liquor: the till asks for an ID check before selling anything that needs one.
   ageCheck           Boolean            @default(true)
   /// Liquor: age-restricted lines stop selling outside the licence hours,
@@ -6709,6 +6717,11 @@ model RetailSale {
   approvedByName String?
   /// FLR-01: a refund's goods went back on the shelf; false = written off instead.
   restocked      Boolean   @default(true)
+  /// SU-Gaps (Test sale) + rule 06: a test sale says it is a test, prints as one
+  /// and never reaches the books or the fiscal device — no journal, no fiscal
+  /// number, hidden from reports. A regular sale is `false` and all of those
+  /// stay exactly as they were.
+  isTest         Boolean   @default(false)
   saleType       RetailSaleType @default(SALE)
   subtotal       Decimal @default(0) @db.Decimal(14, 2)
   discountAmount Decimal @default(0) @db.Decimal(14, 2)
