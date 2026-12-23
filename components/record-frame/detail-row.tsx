@@ -52,10 +52,12 @@ export function DetailRow({
       </div>
     );
   }
-  // A choice being made takes its own line under the key, across both columns.
+  // A choice or lookup being edited takes its own line under the key, across both columns,
+  // so inline quick-add forms and segmented controls have the full rail width.
   const seg = editing && row.edit?.type === "seg";
+  const auto = editing && row.edit?.type === "auto";
   return (
-    <div className={`cx-rf-row${seg ? " cx-rf-row--seg" : ""}`}>
+    <div className={`cx-rf-row${seg ? " cx-rf-row--seg" : ""}${auto ? " cx-rf-row--auto" : ""}`}>
       <span className="cx-rf-row__key">
         {row.label}
         {saved && !editing ? <span className="cx-rf-row__saved">Saved</span> : null}
@@ -103,6 +105,7 @@ function RowEditor({
   const [picked, setPicked] = React.useState<PickedOption | null>(edit.lookup?.picked ?? null);
   const lookupId = React.useId();
   const [listOpen, setListOpen] = React.useState(false);
+  const [quickAdding, setQuickAdding] = React.useState(false);
   React.useEffect(() => {
     if (edit.type !== "auto") return;
     const input = document.getElementById(lookupId) as HTMLInputElement | null;
@@ -161,7 +164,7 @@ function RowEditor({
   } as const;
 
   return (
-    <span className={`cx-rf-edit${edit.type === "seg" ? " cx-rf-edit--seg" : ""}`}>
+    <span className={`cx-rf-edit${edit.type === "seg" ? " cx-rf-edit--seg" : ""}${edit.type === "auto" ? " cx-rf-edit--auto" : ""}`}>
       <span className="cx-rf-edit__line">
         {edit.type === "auto" && edit.lookup ? (
           <span className="cx-rf-edit__auto" onKeyDown={keys}>
@@ -173,6 +176,7 @@ function RowEditor({
               value={picked}
               onValueChange={setPicked}
               onOpenChange={setListOpen}
+              onAddingChange={setQuickAdding}
               disabled={busy}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? errorId : undefined}
@@ -225,7 +229,7 @@ function RowEditor({
             onFocus={(event) => event.target.select()}
           />
         )}
-        {edit.type === "seg" ? null : (
+        {edit.type === "seg" || quickAdding ? null : (
           <button
             type="button"
             className="cx-rf-edit__save"

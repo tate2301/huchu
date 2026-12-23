@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 
 import { Button, SelectCell, TableFoot, TableShell, useSelection, Person } from "@/components/core";
 import { MenuButton, type MenuEntry } from "@/components/core/menu";
@@ -35,6 +36,8 @@ export function BkClaimsView({
   exportHref,
   moves,
   undoEntries,
+  busyId,
+  bulkBusy = false,
 }: {
   data: ClaimsPage;
   onQuery: (next: Partial<ClaimQuery>) => void;
@@ -42,13 +45,15 @@ export function BkClaimsView({
   moves: ClaimMoves;
   /** Void and Delete permanently over the selected claims, as the person's role allows (P4, §5.13). */
   undoEntries?: (rows: ClaimRow[]) => MenuEntry[];
+  busyId?: string | null;
+  bulkBusy?: boolean;
 }) {
   const query = data.query;
   const ids = React.useMemo(() => data.claims.map((row) => row.id), [data.claims]);
   const selection = useSelection(ids);
   const selected = data.claims.filter((row) => selection.isSelected(row.id));
-  const approvable = selected.filter((row) => row.status === "SUBMITTED" && row.person.id !== data.me);
-  const own = selected.filter((row) => row.status === "SUBMITTED" && row.person.id === data.me);
+  const approvable = selected.filter((row) => row.status === "SUBMITTED" && (data.owner || row.person.id !== data.me));
+  const own = data.owner ? [] : selected.filter((row) => row.status === "SUBMITTED" && row.person.id === data.me);
   const person = data.people.find((option) => option.id === query.person);
   const { from, to, of } = data.range;
   const payFrom = (currency: string) => data.accounts.filter((account) => !account.isFloat && account.currency === currency);
@@ -129,7 +134,7 @@ export function BkClaimsView({
                     actions: (
                       <>
                         {data.can.approve && approvable.length ? (
-                          <Button icon="check" onClick={() => moves.approveClaims(approvable)}>
+                          <Button icon="check" busy={bulkBusy} disabled={bulkBusy} onClick={() => moves.approveClaims(approvable)}>
                             Approve {approvable.length}
                           </Button>
                         ) : null}
@@ -176,7 +181,9 @@ export function BkClaimsView({
                   <tr key={row.id} aria-selected={selection.isSelected(row.id) || undefined}>
                     <SelectCell checked={selection.isSelected(row.id)} onChange={() => selection.toggle(row.id)} label={`Select ${row.number}`} />
                     <td>
-                      <span className={row.number === "Draft" ? "muted" : "ref"}>{row.number}</span>
+                      <Link className={row.number === "Draft" ? "muted" : "ref"} href={`/books/claims/${row.id}`}>
+                        {row.number}
+                      </Link>
                     </td>
                     <td className="truncate">
                       <span className="cell-lead">
@@ -184,21 +191,25 @@ export function BkClaimsView({
                       </span>
                     </td>
                     <td className="fill truncate">
-                      <span className="cell-lead">{row.forWhat}</span>
+                      <Link className="cell-lead" href={`/books/claims/${row.id}`}>
+                        {row.forWhat}
+                      </Link>
                     </td>
                     <td>
                       <BkState tone={CLAIM_TONE[row.status]}>{row.state}</BkState>
                     </td>
                     <td className="num">{money(row.amount, row.currency)}</td>
                     <td>
-                      {row.status === "SUBMITTED" && data.can.approve && row.person.id !== data.me ? (
-                        <Button size="sm" icon="check" onClick={() => moves.approveClaim(row)}>
+                      {row.status === "SUBMITTED" && data.can.approve && (data.owner || row.person.id !== data.me) ? (
+                        <Button size="sm" icon="check" busy={busyId === row.id} disabled={busyId === row.id || bulkBusy} onClick={() => moves.approveClaim(row)}>
                           Approve
                         </Button>
-                      ) : row.status === "APPROVED" && data.can.pay && row.person.id !== data.me ? (
+                      ) : row.status === "APPROVED" && data.can.pay && (data.owner || row.person.id !== data.me) ? (
                         <MenuButton
                           size="sm"
                           icon="payments"
+                          busy={busyId === row.id}
+                          disabled={busyId === row.id || bulkBusy}
                           label="Pay back from"
                           items={
                             payFrom(row.currency).length
@@ -253,6 +264,8 @@ export function BkClaimsView({
                         <MenuButton
                           size="sm"
                           icon="money"
+                          busy={busyId === row.id}
+                          disabled={busyId === row.id}
                           label="Top up from"
                           items={
                             payFrom(row.currency).length
@@ -306,8 +319,8 @@ export function BkClaimsView({
                   </td>
                   <td className="num">{money(row.amount, row.currency)}</td>
                   <td>
-                    {row.status === "TO_APPROVE" && data.can.approve && row.createdById !== data.me ? (
-                      <Button size="sm" icon="check" onClick={() => moves.approveVoucher(row)}>
+                    {row.status === "TO_APPROVE" && data.can.approve && (data.owner || row.createdById !== data.me) ? (
+                      <Button size="sm" icon="check" busy={busyId === row.id} disabled={busyId === row.id} onClick={() => moves.approveVoucher(row)}>
                         Approve
                       </Button>
                     ) : null}

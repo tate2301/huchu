@@ -70,6 +70,7 @@ const hrEmployee: LookupNoun = {
 
 const hrDepartment: LookupNoun = {
   noun: "hr-department",
+  label: "department",
   read: [...HR_READ_ANY],
   create: ["hr.employees", "create"],
   quick: [
@@ -126,6 +127,7 @@ const hrDepartment: LookupNoun = {
 
 const hrJobGrade: LookupNoun = {
   noun: "hr-job-grade",
+  label: "pay grade",
   read: [...HR_READ_ANY],
   create: ["hr.employees", "create"],
   quick: [
@@ -236,6 +238,7 @@ const hrCompTemplate: LookupNoun = {
 
 const hrLeaveType: LookupNoun = {
   noun: "hr-leave-type",
+  label: "leave type",
   read: [...HR_READ_ANY],
   create: ["hr.leave", "create"],
   quick: [
@@ -294,6 +297,7 @@ const hrLeaveType: LookupNoun = {
 
 const hrPayrollPeriod: LookupNoun = {
   noun: "hr-payroll-period",
+  label: "payroll period",
   read: [["hr.payroll", "view"], ["hr.disbursements", "view"]],
   create: ["hr.payroll", "create"],
   quick: [

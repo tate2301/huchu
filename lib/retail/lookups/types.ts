@@ -49,6 +49,8 @@ export type LookupCtx = {
 
 export type LookupNoun = {
   noun: string;
+  /** Human-readable singular label shown in "Add a new <label>" and "New <label>"; defaults to the noun itself. */
+  label?: string;
   /** Any one of these lets a person read the noun. */
   read: LookupGrant[];
   /** The noun's create right; absent, nobody adds one inline. */

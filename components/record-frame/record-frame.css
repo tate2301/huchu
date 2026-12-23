@@ -179,14 +179,14 @@
 .cx-rf-edit__auto { flex: 1; min-width: 0; }
 /* A choice on the rail (`seg`): its own line under the key, across both columns, in the form's segmented look
    (98-decisions 9). Each choice is as wide as its words; they wrap inside their cells only when the rail is too narrow. */
-.cx-rf-row--seg { padding: 8px 0; row-gap: 6px; }
-.cx-rf-edit--seg { grid-column: 1 / -1; }
+.cx-rf-row--seg, .cx-rf-row--auto { padding: 8px 0; row-gap: 6px; }
+.cx-rf-edit--seg, .cx-rf-edit--auto { grid-column: 1 / -1; }
 .cx-rf-edit__seg { flex: 1; min-width: 0; }
 .cx-rf-edit__seg .cx-seg--field .cx-seg__item { flex: 1 1 auto; min-height: 32px; padding: 4px 6px; }
 .cx-rf-edit__auto .cx-pick { height: 30px; padding: 0 8px; border-color: var(--action); border-radius: 6px; }
 .cx-rf-edit__auto .cx-pick input { font-size: 13px; }
 .cx-rf-edit__auto .cx-pick input:focus-visible { outline: none; }
-.cx-rf-edit__auto .sf-auto__list { top: 34px; left: auto; right: -36px; width: 268px; }
+.cx-rf-edit__auto .sf-auto__list { top: 34px; left: 0; right: 0; width: auto; }
 
 .cx-rf-photo { min-height: 178px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 16px; border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--ground); color: var(--ink-3); text-align: center; font: inherit; }
 button.cx-rf-photo { width: 100%; cursor: pointer; }

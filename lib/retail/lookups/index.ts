@@ -38,7 +38,7 @@ export type LookupPage = {
   options: LookupOption[];
   more: boolean;
   /** The inline add the caller may use: its quick fields, or null without the create right. */
-  add: { quick: QuickField[] } | null;
+  add: { label?: string; quick: QuickField[] } | null;
 };
 
 export const DEFAULT_LOOKUP_LIMIT = 8;
@@ -91,7 +91,10 @@ export async function searchLookup(
       options: ranked.slice(0, limit),
       more: ranked.length > limit,
       add: canAdd(ctx, noun)
-        ? { quick: typeof noun.quick === "function" ? noun.quick(input.context ?? {}) : noun.quick }
+        ? {
+            ...(noun.label ? { label: noun.label } : {}),
+            quick: typeof noun.quick === "function" ? noun.quick(input.context ?? {}) : noun.quick,
+          }
         : null,
     },
   };

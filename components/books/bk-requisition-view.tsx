@@ -117,7 +117,12 @@ export function BkRequisitionView({ record }: { record: RequisitionRecordPage })
                   {record.status === "DISBURSED"
                     ? `${first(record.askedBy.name)} adds the slips where it was asked, and closes it there.`
                     : "Slips come in once it is paid out."}{" "}
-                  <Link href={record.sourceHref}>{record.source === "CRM" ? "Open it in the CRM" : "Open it in the shop"}</Link>
+                  {record.sourceHref ? (
+                    <>
+                      {" "}
+                      <Link href={record.sourceHref}>{record.source === "CRM" ? "Open it in the CRM" : "Open it in the shop"}</Link>
+                    </>
+                  ) : null}
                 </span>
               </p>
             )}
@@ -137,7 +142,14 @@ export function BkRequisitionView({ record }: { record: RequisitionRecordPage })
           <RailSection
             title="Request"
             rows={[
-              ["For", record.request.for ? <Link key="for" href={record.sourceHref}>{record.request.for}</Link> : "—"],
+              [
+                "For",
+                record.request.for
+                  ? record.sourceHref
+                    ? <Link key="for" href={record.sourceHref}>{record.request.for}</Link>
+                    : record.request.for
+                  : "—",
+              ],
               ["Needed", record.request.needed ?? "Not said"],
               ["Paid from", record.request.paidFrom ?? "Not yet"],
               ["Cost centre", record.request.costCentre ?? "None"],

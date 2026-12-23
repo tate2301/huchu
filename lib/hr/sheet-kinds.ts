@@ -373,7 +373,7 @@ const hrDepartment: SheetKind = {
   cur: "US$",
   load: async (ctx) => {
     if (!ctx.id) return { name: "", code: "", isActive: true };
-    const row = await fetchJson<{ name: string; code: string; isActive: boolean }>(`/api/hr/departments/${ctx.id}`);
+    const row = await fetchJson<{ name: string; code: string; isActive: boolean }>(`/api/departments/${ctx.id}`);
     return { name: row.name, code: row.code, isActive: row.isActive };
   },
   sections: [
@@ -389,10 +389,18 @@ const hrDepartment: SheetKind = {
   primary: (v) => (v.name ? "Save department" : "Create department"),
   done: "Department saved.",
   submit: (v, ctx) => {
-    const body = { name: str(v.name), code: str(v.code) || undefined, isActive: Boolean(v.isActive ?? true) };
-    return ctx.id
-      ? { method: "PATCH", url: `/api/hr/departments/${ctx.id}`, body }
-      : { method: "POST", url: "/api/hr/departments", body };
+    if (ctx.id) {
+      return {
+        method: "PATCH",
+        url: `/api/departments/${ctx.id}`,
+        body: { name: str(v.name), isActive: Boolean(v.isActive ?? true) },
+      };
+    }
+    return {
+      method: "POST",
+      url: "/api/departments",
+      body: { name: str(v.name), code: str(v.code) || undefined, isActive: Boolean(v.isActive ?? true) },
+    };
   },
   invalidate: [...INVALIDATE_HR, ["departments"], ["lookup", "hr-department"]],
   requires: [["hr.employees", "create"], ["hr.employees", "update"]],
@@ -404,7 +412,7 @@ const hrPayGrade: SheetKind = {
   cur: "US$",
   load: async (ctx) => {
     if (!ctx.id) return { name: "", code: "", rank: "1", isActive: true };
-    const row = await fetchJson<{ name: string; code: string; rank: number; isActive: boolean }>(`/api/hr/job-grades/${ctx.id}`);
+    const row = await fetchJson<{ name: string; code: string; rank: number; isActive: boolean }>(`/api/job-grades/${ctx.id}`);
     return { name: row.name, code: row.code, rank: String(row.rank), isActive: row.isActive };
   },
   sections: [
@@ -421,10 +429,19 @@ const hrPayGrade: SheetKind = {
   primary: "Save pay grade",
   done: "Pay grade saved.",
   submit: (v, ctx) => {
-    const body = { name: str(v.name), code: str(v.code) || undefined, rank: Math.max(0, Math.round(num(v.rank) || 1)), isActive: Boolean(v.isActive ?? true) };
-    return ctx.id
-      ? { method: "PATCH", url: `/api/hr/job-grades/${ctx.id}`, body }
-      : { method: "POST", url: "/api/hr/job-grades", body };
+    const rank = Math.max(0, Math.round(num(v.rank) || 1));
+    if (ctx.id) {
+      return {
+        method: "PATCH",
+        url: `/api/job-grades/${ctx.id}`,
+        body: { name: str(v.name), rank, isActive: Boolean(v.isActive ?? true) },
+      };
+    }
+    return {
+      method: "POST",
+      url: "/api/job-grades",
+      body: { name: str(v.name), code: str(v.code) || undefined, rank, isActive: Boolean(v.isActive ?? true) },
+    };
   },
   invalidate: [...INVALIDATE_HR, ["job-grades"], ["lookup", "hr-job-grade"]],
   requires: [["hr.employees", "create"], ["hr.employees", "update"]],
@@ -697,7 +714,7 @@ const hrAttendance: SheetKind = {
     };
     return {
       method: "POST",
-      url: "/api/attendance",
+      url: "/api/people/attendance",
       body: {
         employeeId: pickedId(v.employee),
         date: v.date || todayIso(),

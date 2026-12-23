@@ -28,6 +28,7 @@ function BooksRequisitions() {
   const client = useQueryClient();
   const [raising, setRaising] = React.useState(false);
   const [rejecting, setRejecting] = React.useState<RequisitionRow[] | null>(null);
+  const [deciding, setDeciding] = React.useState(false);
   const { search, params, onQuery, exportHref } = useListQuery<RequisitionQuery>({ view: "to-approve", period: "any", sort: "newest" });
 
   // Record spending → Requisition, on All spending, lands here with the form open.
@@ -45,11 +46,16 @@ function BooksRequisitions() {
   });
 
   const decide = async (rows: RequisitionRow[], approve: boolean, note?: string) => {
-    const outcome = await fetchJson<BulkOutcome>("/api/books/requisitions/decide", { method: "POST", body: JSON.stringify({ ids: rows.map((row) => row.id), approve, note: note ?? null }) });
-    const words = bulkWords(outcome, approve ? "approved" : "not approved", ["requisition", "requisitions"]);
-    toast({ title: words.title, description: words.description, variant: words.ok ? "success" : "destructive" });
-    await client.invalidateQueries({ queryKey: ["books"] });
-    return outcome;
+    setDeciding(true);
+    try {
+      const outcome = await fetchJson<BulkOutcome>("/api/books/requisitions/decide", { method: "POST", body: JSON.stringify({ ids: rows.map((row) => row.id), approve, note: note ?? null }) });
+      const words = bulkWords(outcome, approve ? "approved" : "not approved", ["requisition", "requisitions"]);
+      toast({ title: words.title, description: words.description, variant: words.ok ? "success" : "destructive" });
+      await client.invalidateQueries({ queryKey: ["books"] });
+      return outcome;
+    } finally {
+      setDeciding(false);
+    }
   };
 
   return (
@@ -66,6 +72,7 @@ function BooksRequisitions() {
             exportHref={exportHref("/api/books/requisitions")}
             onApprove={(rows) => void decide(rows, true).catch((error) => toast({ title: "Nothing was approved", description: getApiErrorMessage(error, "Check the connection and try again."), variant: "destructive" }))}
             onReject={setRejecting}
+            busy={deciding}
           />
         ) : list.isError ? (
           <BooksError what="Requisitions" onRetry={() => list.refetch()} />

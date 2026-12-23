@@ -19,7 +19,7 @@ type QuickField = { key: string; label: string; placeholder: string; value?: str
 type LookupPage = {
   options: PickedOption[];
   more: boolean;
-  add: { quick: QuickField[] } | null;
+  add: { label?: string; quick: QuickField[] } | null;
 };
 
 export const lookupKey = (noun: string) => ["lookup", noun] as const;
@@ -52,6 +52,8 @@ export type LookupFieldProps = {
   "aria-invalid"?: boolean;
   /** Whether a listbox is open, so Esc closes it rather than the sheet. */
   onOpenChange?: (open: boolean) => void;
+  /** Whether the inline quick-add panel is open. */
+  onAddingChange?: (adding: boolean) => void;
 };
 
 export function LookupField({
@@ -64,6 +66,7 @@ export function LookupField({
   context,
   disabled = false,
   onOpenChange,
+  onAddingChange,
   ...aria
 }: LookupFieldProps) {
   const queryClient = useQueryClient();
@@ -101,14 +104,16 @@ export function LookupField({
   const options = page?.options ?? [];
   const typedText = (typed ?? "").trim();
   const exact = options.some((option) => option.label.toLowerCase() === typedText.toLowerCase());
+  const displayNoun = page?.add?.label ?? noun.replace(/^hr-/, "").replace(/-/g, " ");
   const addLabel =
-    typedText && !exact ? `Add ‘${typedText}’ as a new ${noun}` : `Add a new ${noun}`;
+    typedText && !exact ? `Add ‘${typedText}’ as a new ${displayNoun}` : `Add a new ${displayNoun}`;
   const canAdd = Boolean(page?.add);
   const rows = options.length + (canAdd ? 1 : 0);
 
   React.useEffect(() => {
+    onAddingChange?.(adding !== null);
     if (adding) firstQuickRef.current?.focus();
-  }, [adding]);
+  }, [adding, onAddingChange]);
 
   // Closes when focus or a click goes elsewhere.
   React.useEffect(() => {
@@ -263,8 +268,8 @@ export function LookupField({
         </div>
       ) : null}
       {adding ? (
-        <div className="sf-quick" role="group" aria-label={`New ${noun}`}>
-          <span className="sf-quick__title">New {noun}</span>
+        <div className="sf-quick" role="group" aria-label={`New ${displayNoun}`}>
+          <span className="sf-quick__title">New {displayNoun}</span>
           {quick.map((field, index) => {
             const inputId = `${id}-quick-${field.key}`;
             const error = addErrors[field.key];
@@ -305,7 +310,7 @@ export function LookupField({
               Cancel
             </button>
             <button type="button" className="cx-btn sf-quick__go" onClick={() => void doAdd()} disabled={saving} aria-busy={saving || undefined}>
-              Add and use
+              {saving ? "Adding…" : "Add and use"}
             </button>
           </div>
         </div>

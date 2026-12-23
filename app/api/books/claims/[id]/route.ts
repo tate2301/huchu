@@ -2,9 +2,68 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { errorResponse, successResponse, validateSession } from "@/lib/api-utils";
-import { booksActor, voidDocument } from "@/lib/books/core";
+import { readClaimRecord } from "@/lib/books/claim-record";
+import { booksActor, canDo, tierOf, voidDocument } from "@/lib/books/core";
 import { decideClaim, reimburseClaim, submitClaim, voidClaimReimbursement } from "@/lib/books/core/claims";
 import { refusedResponse } from "@/lib/books/core/refused";
+import { prisma } from "@/lib/prisma";
+
+/** One claim in Books (`BkClaim`, D13), with what this person may do. */
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const sessionResult = await validateSession(request);
+    if (sessionResult instanceof NextResponse) return sessionResult;
+    const { id } = await params;
+    const actor = await booksActor(sessionResult.session);
+    const record = await readClaimRecord(prisma, actor.companyId, id);
+    if (!record) return errorResponse("Claim not found", 404);
+
+    const canViewAll =
+      canDo(actor, "approve", { kind: "claim" }).allowed ||
+      canDo(actor, "view", { area: "bills" }).allowed;
+    if (!canViewAll && record.claimantId !== actor.userId) {
+      return errorResponse("You cannot view this claim.", 403);
+    }
+
+    const isOwner = tierOf(actor) === "owner";
+    const decide = canDo(actor, "approve", { kind: "claim", ownerId: record.claimantId });
+    const ownerOnly = record.overLimit && !isOwner;
+    const waiting = record.status === "SUBMITTED";
+    const payCheck = canDo(actor, "pay", { kind: "claim" });
+    const canPaySelfOrOther = isOwner || record.claimantId !== actor.userId;
+
+    const accounts = await prisma.bankAccount.findMany({
+      where: { companyId: actor.companyId, isActive: true, isFloat: false },
+      orderBy: [{ kind: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, currency: true, isFloat: true },
+    });
+
+    return successResponse({
+      ...record,
+      can: {
+        submit:
+          record.status === "DRAFT" &&
+          (record.claimantId === actor.userId || canDo(actor, "draft.edit", { kind: "claim", ownerId: record.claimantId }).allowed),
+        decide: waiting && decide.allowed && !ownerOnly,
+        why: !waiting ? null : !decide.allowed ? decide.reason : ownerOnly ? "Over its limit, only the owner approves it." : null,
+        pay: record.status === "APPROVED" && payCheck.allowed && canPaySelfOrOther,
+        payWhy:
+          record.status !== "APPROVED"
+            ? null
+            : !payCheck.allowed
+              ? payCheck.reason
+              : !canPaySelfOrOther
+                ? "Someone else must pay back your own claim."
+                : null,
+        voidReimbursement: record.status === "PAID" && canDo(actor, "void", { kind: "claim" }).allowed,
+      },
+      accounts,
+    });
+  } catch (error) {
+    console.error("[API] GET /api/books/claims/[id] error:", error);
+    return errorResponse("Could not read the claim");
+  }
+}
 
 /** A claim's moves (D13, books-final §4.12): submit, approve or reject, reimburse, void either. */
 const actionSchema = z.object({

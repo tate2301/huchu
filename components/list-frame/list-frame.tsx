@@ -480,7 +480,11 @@ export function ListFrame({ source, title, sub, rowFilters, defaultSort, default
       if (next) setAfterAsk(next);
     }
   };
+  const [busyAction, setBusyAction] = React.useState<string | null>(null);
+  const [exporting, setExporting] = React.useState(false);
+
   const act = async (action: ListAction, ids: string[], targetRows: ReportRow[]) => {
+    if (busyAction || exporting) return;
     if ("export" in action.do) {
       await doExport(action.do.export, ids);
       return;
@@ -490,15 +494,12 @@ export function ListFrame({ source, title, sub, rowFilters, defaultSort, default
       setConfirming({ action, ids, rows: targetRows });
       return;
     }
-    if (run) {
-      try {
-        await post(action, ids, targetRows);
-      } catch (error) {
-        toast({ title: getApiErrorMessage(error, "That did not work. Try again."), variant: "destructive" });
-      }
-      return;
-    }
+    setBusyAction(action.key);
     try {
+      if (run) {
+        await post(action, ids, targetRows);
+        return;
+      }
       const outcome = await runAction(action, ids, targetRows, {
         pathname,
         search: searchParams.toString(),
@@ -508,14 +509,21 @@ export function ListFrame({ source, title, sub, rowFilters, defaultSort, default
       else if (outcome.kind === "done" && outcome.toast) toast(outcome.toast);
     } catch (error) {
       toast({ title: getApiErrorMessage(error, "That did not work. Try again."), variant: "destructive" });
+    } finally {
+      setBusyAction(null);
     }
   };
 
   const doExport = async (format: ExportFormat, rowIds?: string[]) => {
-    if (!resolved) return;
-    const query = { ...resolved, tab: resolved.tab ?? undefined, group: resolved.group ?? "none", page: 1 };
-    const said = await exportList(source, format, query, rowIds, host.base);
-    if (said) toast(said);
+    if (!resolved || exporting) return;
+    setExporting(true);
+    try {
+      const query = { ...resolved, tab: resolved.tab ?? undefined, group: resolved.group ?? "none", page: 1 };
+      const said = await exportList(source, format, query, rowIds, host.base);
+      if (said) toast(said);
+    } finally {
+      setExporting(false);
+    }
   };
 
   // ── Keyboard (5.4.13) ────────────────────────────────────────────────
@@ -688,6 +696,8 @@ export function ListFrame({ source, title, sub, rowFilters, defaultSort, default
         onSelectAll={selectAll}
         onAction={(action) => act(action, selectedIds, selectedRows)}
         onExport={(format) => doExport(format, selectedIds)}
+        busyAction={busyAction}
+        exporting={exporting}
       />
     ) : null;
 
@@ -729,6 +739,9 @@ export function ListFrame({ source, title, sub, rowFilters, defaultSort, default
               const body = (await response.json().catch(() => null)) as { error?: string } | null;
               throw new Error(body?.error ?? "That did not work. Nothing was changed; try again.");
             }
+            const okBody = (await response.json().catch(() => null)) as { message?: string; data?: { message?: string } } | null;
+            const okMessage = okBody?.data?.message ?? okBody?.message;
+            if (okMessage) toast({ title: okMessage, variant: "success" });
             clearSelection();
             await queryClient.invalidateQueries({ queryKey: ["list", source] });
           }}

@@ -170,5 +170,5 @@ export async function readRequisitionRecord(db: Db, companyId: string, id: strin
 export type RequisitionRecordPage = RequisitionRecord & {
   can: { decide: boolean; why: string | null; reopen: boolean };
   /** Where it is paid out and accounted for: the CRM's or the shop's own page. */
-  sourceHref: string;
+  sourceHref: string | null;
 };

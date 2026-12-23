@@ -189,6 +189,7 @@ export async function readClaims(db: Db, companyId: string, query: ClaimQuery, s
 export type ClaimsPage = ClaimsView & {
   can: { approve: boolean; pay: boolean; topUp: boolean };
   me: string;
+  owner?: boolean;
   accounts: Array<{ id: string; name: string; currency: string; isFloat: boolean }>;
 };
 

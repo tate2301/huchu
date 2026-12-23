@@ -38,29 +38,40 @@ function BooksClaims() {
     placeholderData: (previous) => previous,
   });
 
-  const run = async (work: () => Promise<unknown>, done: { title: string; description?: string }) => {
+  const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = React.useState(false);
+
+  const run = async (rowId: string, work: () => Promise<unknown>, done: { title: string; description?: string }) => {
+    setBusyId(rowId);
     try {
       await work();
       toast({ ...done, variant: "success" });
     } catch (error) {
       toast({ title: "Nothing was changed", description: getApiErrorMessage(error, "Check the connection and try again."), variant: "destructive" });
+    } finally {
+      setBusyId(null);
     }
     await client.invalidateQueries({ queryKey: ["books"] });
   };
 
   const moves: ClaimMoves = {
     approveClaim: (row) =>
-      void run(() => fetchJson(`/api/books/claims/${row.id}`, { method: "PATCH", body: JSON.stringify({ action: "approve" }) }), { title: `${row.number} is approved`, description: `It is posted. Pay ${row.person.name} back when you can.` }),
+      void run(row.id, () => fetchJson(`/api/books/claims/${row.id}`, { method: "PATCH", body: JSON.stringify({ action: "approve" }) }), { title: `${row.number} is approved`, description: `It is posted. Pay ${row.person.name} back when you can.` }),
     payBack: (row, accountId) =>
-      void run(() => fetchJson(`/api/books/claims/${row.id}`, { method: "PATCH", body: JSON.stringify({ action: "reimburse", bankAccountId: accountId }) }), { title: `${row.person.name} is paid back ${money(row.amount, row.currency)}`, description: `${row.number} is paid.` }),
-    approveVoucher: (row) => void run(() => fetchJson(`/api/books/petty-cash/${row.id}`, { method: "PATCH", body: JSON.stringify({ action: "approve" }) }), { title: `${row.number} is approved`, description: "It is posted from the float." }),
+      void run(row.id, () => fetchJson(`/api/books/claims/${row.id}`, { method: "PATCH", body: JSON.stringify({ action: "reimburse", bankAccountId: accountId }) }), { title: `${row.person.name} is paid back ${money(row.amount, row.currency)}`, description: `${row.number} is paid.` }),
+    approveVoucher: (row) => void run(row.id, () => fetchJson(`/api/books/petty-cash/${row.id}`, { method: "PATCH", body: JSON.stringify({ action: "approve" }) }), { title: `${row.number} is approved`, description: "It is posted from the float." }),
     topUp: (row, accountId) =>
-      void run(() => fetchJson("/api/books/petty-cash", { method: "POST", body: JSON.stringify({ action: "top-up", floatId: row.id, fromBankAccountId: accountId }) }), { title: `${row.name} is topped up`, description: `${money(row.spent, row.currency)} back to its imprest.` }),
+      void run(row.id, () => fetchJson("/api/books/petty-cash", { method: "POST", body: JSON.stringify({ action: "top-up", floatId: row.id, fromBankAccountId: accountId }) }), { title: `${row.name} is topped up`, description: `${money(row.spent, row.currency)} back to its imprest.` }),
     approveClaims: async (rows) => {
-      const outcome = await eachOf(rows, (row) => row.number, (row) => fetchJson(`/api/books/claims/${row.id}`, { method: "PATCH", body: JSON.stringify({ action: "approve" }) }), (error) => getApiErrorMessage(error, "it did not go through"));
-      const words = bulkWords(outcome, "approved", ["claim", "claims"]);
-      toast({ title: words.title, description: words.description, variant: words.ok ? "success" : "destructive" });
-      await client.invalidateQueries({ queryKey: ["books"] });
+      setBulkBusy(true);
+      try {
+        const outcome = await eachOf(rows, (row) => row.number, (row) => fetchJson(`/api/books/claims/${row.id}`, { method: "PATCH", body: JSON.stringify({ action: "approve" }) }), (error) => getApiErrorMessage(error, "it did not go through"));
+        const words = bulkWords(outcome, "approved", ["claim", "claims"]);
+        toast({ title: words.title, description: words.description, variant: words.ok ? "success" : "destructive" });
+        await client.invalidateQueries({ queryKey: ["books"] });
+      } finally {
+        setBulkBusy(false);
+      }
     },
   };
 
@@ -80,6 +91,8 @@ function BooksClaims() {
             onQuery={onQuery}
             exportHref={exportHref("/api/books/claims")}
             moves={moves}
+            busyId={busyId}
+            bulkBusy={bulkBusy}
             undoEntries={(rows) => undo.entries(rows.map((row) => ({ id: row.id, label: row.number, posted: ["APPROVED", "PAID", "VOIDED"].includes(row.status), party: row.person.name, amount: money(row.amount, row.currency) })))}
           />
         ) : list.isError ? (

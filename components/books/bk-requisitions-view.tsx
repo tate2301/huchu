@@ -38,12 +38,14 @@ export function BkRequisitionsView({
   exportHref,
   onApprove,
   onReject,
+  busy = false,
 }: {
   data: RequisitionsPage;
   onQuery: (next: Partial<RequisitionQuery>) => void;
   exportHref: string;
   onApprove: (rows: RequisitionRow[]) => void;
   onReject: (rows: RequisitionRow[]) => void;
+  busy?: boolean;
 }) {
   const ids = React.useMemo(() => data.rows.map((row) => row.id), [data.rows]);
   const selection = useSelection(ids);
@@ -109,10 +111,10 @@ export function BkRequisitionsView({
               note: plan.note,
               actions: data.can.approve ? (
                 <>
-                  <Button icon="check" disabled={!plan.go.length} onClick={() => onApprove(plan.go)}>
+                  <Button icon="check" busy={busy} disabled={busy || !plan.go.length} onClick={() => onApprove(plan.go)}>
                     Approve {plan.go.length}
                   </Button>
-                  <Button icon="x" disabled={!plan.go.length} onClick={() => onReject(plan.go)}>
+                  <Button icon="x" disabled={busy || !plan.go.length} onClick={() => onReject(plan.go)}>
                     Reject
                   </Button>
                 </>

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { errorResponse, successResponse, validateSession } from "@/lib/api-utils";
-import { booksActor, canDo } from "@/lib/books/core";
+import { booksActor, canDo, tierOf } from "@/lib/books/core";
 import { claimSchema, createClaim, submitClaim } from "@/lib/books/core/claims";
 import { claimsCsv, readClaimQuery, readClaims } from "@/lib/books/claims-list";
 import { resolveBaseCurrency } from "@/lib/money";
@@ -33,6 +33,7 @@ export async function GET(request: NextRequest) {
       ...view,
       can: { approve: everyone, pay: canDo(actor, "pay", { kind: "claim" }).allowed, topUp: canDo(actor, "pay", { kind: "voucher" }).allowed },
       me: actor.userId,
+      owner: tierOf(actor) === "owner",
       accounts,
     });
   } catch (error) {

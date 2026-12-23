@@ -76,7 +76,9 @@ export default function BooksRequisitionPage() {
     ? [
         { key: "view-pdf", icon: "eye", label: "View PDF", onSelect: () => window.open(`/api/books/requisitions/${record.id}/pdf`, "_blank", "noopener,noreferrer") },
         { key: "download-pdf", icon: "export", label: "Download PDF", onSelect: () => { window.location.href = `/api/books/requisitions/${record.id}/pdf?download=1`; } },
-        { key: "open", icon: "link", label: record.source === "CRM" ? "Open it in the CRM" : "Open it in the shop", onSelect: () => window.location.assign(record.sourceHref) },
+        ...(record.sourceHref
+          ? [{ key: "open", icon: "link" as const, label: record.source === "CRM" ? "Open it in the CRM" : "Open it in the shop", onSelect: () => window.location.assign(record.sourceHref!) }]
+          : []),
         ...(waiting && can?.decide ? [{ key: "reject", icon: "x" as const, label: "Reject", onSelect: () => setRejecting(true) }] : []),
         ...undo.entries,
       ]
@@ -87,7 +89,9 @@ export default function BooksRequisitionPage() {
     return [
       { key: "view-pdf", label: "View PDF", onSelect: () => window.open(`/api/books/requisitions/${record.id}/pdf`, "_blank", "noopener,noreferrer") },
       { key: "download-pdf", label: "Download PDF", onSelect: () => { window.location.href = `/api/books/requisitions/${record.id}/pdf?download=1`; } },
-      { key: "open", label: record.source === "CRM" ? "Open it in the CRM" : "Open it in the shop", onSelect: () => window.location.assign(record.sourceHref) },
+      ...(record.sourceHref
+        ? [{ key: "open", label: record.source === "CRM" ? "Open it in the CRM" : "Open it in the shop", onSelect: () => window.location.assign(record.sourceHref!) }]
+        : []),
     ];
   }, [record]);
 

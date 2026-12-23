@@ -96,9 +96,9 @@
 .sf-auto__add { height: 36px; color: var(--action-ink); font-weight: 600; }
 .sf-auto__add svg { width: 14px; height: 14px; flex: none; }
 
-.sf-quick { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--ground); }
-.sf-quick__title { font-weight: 600; }
-.sf-quick__actions { display: flex; justify-content: flex-end; gap: 8px; }
+.sf-quick { display: flex; flex-direction: column; gap: 10px; padding: 12px; width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--ground); }
+.sf-quick__title { font-weight: 600; font-size: 13px; }
+.sf-quick__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .sf-quick__go { border-color: transparent; background: var(--ink); color: var(--on-sel); font-weight: 600; }
 .sf-quick__go:hover, .sf-quick__go:active { background: var(--ink); filter: brightness(1.15); }
 

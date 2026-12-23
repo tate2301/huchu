@@ -38,6 +38,8 @@ export function SelectionBar({
   onSelectAll,
   onAction,
   onExport,
+  busyAction,
+  exporting,
 }: {
   noun: string;
   count: number;
@@ -51,7 +53,10 @@ export function SelectionBar({
   onSelectAll: () => void;
   onAction: (action: ListAction) => void;
   onExport: (format: ExportFormat) => void;
+  busyAction?: string | null;
+  exporting?: boolean;
 }) {
+  const anyBusy = Boolean(busyAction) || Boolean(exporting);
   const shown = bulk.filter((entry) => !("more" in entry && entry.more));
   const more = bulk.filter((entry): entry is ListAction => "more" in entry && Boolean(entry.more));
   const keep = shown.slice(0, Math.max(0, shown.length - foldCount));
@@ -85,9 +90,15 @@ export function SelectionBar({
           entry.key === "export" || !("do" in entry) ? (
             <Menu key="export">
               <MenuTrigger asChild>
-                <button type="button" className="cx-lf-btn">
+                <button type="button" className="cx-lf-btn" disabled={anyBusy} aria-busy={exporting || undefined}>
                   <Download aria-hidden />
-                  Export <span className="mono">{formatCount(count)}</span>
+                  {exporting ? (
+                    "Exporting…"
+                  ) : (
+                    <>
+                      Export <span className="mono">{formatCount(count)}</span>
+                    </>
+                  )}
                 </button>
               </MenuTrigger>
               <MenuContent align="start" roomy style={{ width: 260 }}>
@@ -95,9 +106,16 @@ export function SelectionBar({
               </MenuContent>
             </Menu>
           ) : (
-            <button key={entry.key} type="button" className="cx-lf-btn" onClick={() => onAction(entry)}>
+            <button
+              key={entry.key}
+              type="button"
+              className="cx-lf-btn"
+              disabled={anyBusy}
+              aria-busy={busyAction === entry.key || undefined}
+              onClick={() => onAction(entry)}
+            >
               {iconFor(entry)}
-              {entry.label}
+              {busyAction === entry.key ? "Working…" : entry.label}
             </button>
           ),
         )}
