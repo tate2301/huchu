@@ -128,7 +128,9 @@ const employees: ReportLoader = {
           name: emp.name,
           jobTitle: emp.jobTitle || titleCase(emp.position),
           department: emp.department?.name ?? null,
+          departmentId: emp.departmentId ?? null,
           grade: emp.grade?.name ?? null,
+          gradeId: emp.gradeId ?? null,
           employmentType: EMP_TYPE[emp.employmentType] ?? titleCase(emp.employmentType),
           phone: emp.phone || null,
           hireDate: emp.hireDate ? emp.hireDate.toISOString() : null,
@@ -142,12 +144,12 @@ const employees: ReportLoader = {
   },
   options: async (ctx) => {
     const [depts, grades] = await Promise.all([
-      prisma.department.findMany({ where: { companyId: ctx.companyId, isActive: true }, select: { name: true }, orderBy: { name: "asc" } }),
-      prisma.jobGrade.findMany({ where: { companyId: ctx.companyId, isActive: true }, select: { name: true }, orderBy: { rank: "asc" } }),
+      prisma.department.findMany({ where: { companyId: ctx.companyId, isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      prisma.jobGrade.findMany({ where: { companyId: ctx.companyId, isActive: true }, select: { id: true, name: true }, orderBy: { rank: "asc" } }),
     ]);
     return {
-      department: depts.map((d) => ({ value: d.name, label: d.name })),
-      grade: grades.map((g) => ({ value: g.name, label: g.name })),
+      department: depts.map((d) => ({ value: d.id, label: d.name })),
+      grade: grades.map((g) => ({ value: g.id, label: g.name })),
       employment: Object.values(EMP_TYPE).map((label) => ({ value: label, label })),
     };
   },

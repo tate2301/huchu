@@ -58,8 +58,8 @@ const employees: ListSpec = {
     { key: "all", label: "All", where: [] },
   ],
   filters: [
-    { key: "department", label: "Department", type: "choice", any: "Any department", primary: true, optionsFromLoader: true, column: "department" },
-    { key: "grade", label: "Pay grade", type: "choice", any: "Any grade", primary: true, optionsFromLoader: true, column: "grade" },
+    { key: "department", label: "Department", type: "choice", any: "Any department", primary: true, optionsFromLoader: true, column: "departmentId" },
+    { key: "grade", label: "Pay grade", type: "choice", any: "Any grade", primary: true, optionsFromLoader: true, column: "gradeId" },
     { key: "employment", label: "Employment", type: "choice", any: "Any type", optionsFromLoader: true, column: "employmentType" },
   ],
   sorts: [
@@ -116,7 +116,7 @@ const departments: ListSpec = {
     { key: "staffCount", label: "Staff", kind: "number", cell: "num", total: "sum", width: "100px", align: "end", priority: 1 },
     { key: "state", label: "Status", kind: "status", cell: "state", tones: { Active: "ok", Inactive: "hollow" }, width: "110px", align: "start", priority: 2 },
   ],
-  rowHref: "/people?department={name}",
+  rowHref: "/people?department={id}",
   rowMenu: [
     { key: "edit", label: "Edit department", requires: EMP_EDIT, do: { sheet: "hr-department" } },
   ],
@@ -152,7 +152,7 @@ const payGrades: ListSpec = {
     { key: "staffCount", label: "Staff", kind: "number", cell: "num", total: "sum", width: "100px", align: "end", priority: 1 },
     { key: "state", label: "Status", kind: "status", cell: "state", tones: { Active: "ok", Inactive: "hollow" }, width: "110px", align: "start", priority: 2 },
   ],
-  rowHref: "/people?grade={name}",
+  rowHref: "/people?grade={id}",
   rowMenu: [
     { key: "edit", label: "Edit pay grade", requires: EMP_EDIT, do: { sheet: "hr-pay-grade" } },
   ],
