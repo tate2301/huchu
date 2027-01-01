@@ -26,6 +26,7 @@ import type { EmployeePosition } from "@prisma/client";
 
 import { ensureHrPayrollDefaults } from "@/lib/hr/bootstrap";
 import { assembleSalaryRun } from "@/lib/hr/payroll/assemble";
+import { resolveSalaryEffectiveFrom } from "@/lib/hr/payroll/salary-effective";
 import { runTotals } from "@/lib/hr/payroll/engine";
 import { periodLabel } from "@/lib/hr/statutory/tables";
 import { money, resolveBaseCurrency, resolveExchangeRate, sumMoney, toBaseAmount, ZERO } from "@/lib/money";
@@ -234,7 +235,7 @@ export async function writePayProfile(
 
   const employee = await prisma.employee.findFirst({
     where: { id: input.assignment.employeeId, companyId },
-    select: { id: true, name: true },
+    select: { id: true, name: true, hireDate: true },
   });
   if (!employee) throw new SetupStepRefusal("Not an employee this workspace pays", 404);
 
@@ -263,12 +264,16 @@ export async function writePayProfile(
       data: { isActive: false },
     });
 
+    const effectiveFrom = await resolveSalaryEffectiveFrom(
+      { companyId, hireDate: employee.hireDate },
+      tx,
+    );
     const profile = await tx.compensationProfile.create({
       data: {
         employeeId: employee.id,
         baseAmount,
         currency,
-        effectiveFrom: now,
+        effectiveFrom,
         status: "ACTIVE",
         workflowStatus: "APPROVED",
         notes: `From salary template "${name}" (guided setup).`,

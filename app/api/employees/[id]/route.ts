@@ -5,14 +5,15 @@ import { prisma } from "@/lib/prisma"
 import { z } from "zod"
 import { Prisma } from "@prisma/client"
 import { EMPLOYEE_POSITION_VALUES } from "@/lib/platform/vertical-defaults"
+import { resolveSalaryEffectiveFrom } from "@/lib/hr/payroll/salary-effective"
 
 const employeeUpdateSchema = z
   .object({
     name: z.string().min(1).max(200).optional(),
     phone: z.string().min(1).max(30).optional(),
-    nextOfKinName: z.string().min(1).max(200).optional(),
-    nextOfKinPhone: z.string().min(1).max(30).optional(),
-    passportPhotoUrl: z.string().min(1).max(2048).optional(),
+    nextOfKinName: z.string().trim().max(200).nullable().optional(),
+    nextOfKinPhone: z.string().trim().max(30).nullable().optional(),
+    passportPhotoUrl: z.string().trim().max(2048).nullable().optional(),
     nationalIdNumber: z.union([z.string().trim().min(1).max(100), z.null()]).optional(),
     nationalIdDocumentUrl: z.union([z.string().min(1).max(2048), z.null()]).optional(),
     villageOfOrigin: z.string().trim().max(200).nullable().optional(),
@@ -289,6 +290,10 @@ export async function PATCH(
       where: { id },
       data: {
         ...employeeFields,
+        ...(employeeFields.nextOfKinName === null ? { nextOfKinName: "" } : {}),
+        ...(employeeFields.nextOfKinPhone === null ? { nextOfKinPhone: "" } : {}),
+        ...(employeeFields.passportPhotoUrl === null ? { passportPhotoUrl: "" } : {}),
+        ...(employeeFields.villageOfOrigin === null ? { villageOfOrigin: "" } : {}),
         hireDate: employeeFields.hireDate ? new Date(employeeFields.hireDate) : employeeFields.hireDate,
         terminationDate: employeeFields.terminationDate
           ? new Date(employeeFields.terminationDate)
@@ -301,10 +306,17 @@ export async function PATCH(
 
     if (salaries && salaries.length > 0) {
       const now = new Date()
-      const normalized = salaries.map((entry) => ({
-        currency: entry.currency.toUpperCase() === "ZIG" ? "ZWG" : entry.currency.toUpperCase(),
-        monthlyAmount: entry.monthlyAmount,
-      }))
+      const effectiveFrom = await resolveSalaryEffectiveFrom({
+        companyId: session.user.companyId,
+        hireDate: employee.hireDate,
+      })
+      const normalized = salaries.map((entry) => {
+        const currency = entry.currency.trim().toUpperCase()
+        return {
+          currency: currency === "ZIG" ? "ZWG" : currency,
+          monthlyAmount: entry.monthlyAmount,
+        }
+      })
 
       for (const entry of normalized) {
         const existingProfile = await prisma.compensationProfile.findFirst({
@@ -323,7 +335,7 @@ export async function PATCH(
                 employeeId: id,
                 baseAmount: entry.monthlyAmount,
                 currency: entry.currency,
-                effectiveFrom: employee.hireDate || now,
+                effectiveFrom,
                 status: "ACTIVE",
                 workflowStatus: "APPROVED",
                 notes: "Salary configured from employee profile.",
@@ -391,12 +403,16 @@ export async function PATCH(
         })
       } else if (monthlyAmount > 0) {
         const now = new Date()
+        const effectiveFrom = await resolveSalaryEffectiveFrom({
+          companyId: session.user.companyId,
+          hireDate: employee.hireDate,
+        })
         await prisma.compensationProfile.create({
           data: {
             employeeId: id,
             baseAmount: monthlyAmount,
             currency: employee.defaultCurrency || "USD",
-            effectiveFrom: employee.hireDate || now,
+            effectiveFrom,
             status: "ACTIVE",
             workflowStatus: "APPROVED",
             notes: "Salary adjusted from employee profile.",

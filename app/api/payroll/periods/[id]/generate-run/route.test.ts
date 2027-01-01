@@ -17,6 +17,9 @@ const { validateSessionMock, createApprovalActionMock, prismaMock } = vi.hoisted
       compensationRule: {
         findMany: vi.fn(),
       },
+      disciplinaryAction: {
+        findMany: vi.fn(),
+      },
       // Reached by `assembleSalaryRun` and `ensureHrPayrollDefaults` on the
       // salary path. Present so the guard-path tests below do not blow up on a
       // missing delegate; the salary path itself is tested for real.
@@ -124,6 +127,8 @@ describe("POST /api/payroll/periods/[id]/generate-run", () => {
     prismaMock.payeTable.count.mockResolvedValue(2)
     prismaMock.attendance.groupBy.mockResolvedValue([])
     prismaMock.necAgreement.findFirst.mockResolvedValue(null)
+    prismaMock.compensationRule.findMany.mockResolvedValue([])
+    prismaMock.disciplinaryAction.findMany.mockResolvedValue([])
   })
 
   afterEach(() => {
@@ -147,7 +152,7 @@ describe("POST /api/payroll/periods/[id]/generate-run", () => {
     expect(prismaMock.$transaction).not.toHaveBeenCalled()
   })
 
-  it("returns 409 with warnings when no salary employees are eligible", async () => {
+  it("returns 409 with warnings when no active employees are in scope", async () => {
     prismaMock.payrollPeriod.findUnique.mockResolvedValue(makePeriod())
     prismaMock.employee.findMany.mockResolvedValue([])
 
@@ -157,9 +162,43 @@ describe("POST /api/payroll/periods/[id]/generate-run", () => {
     const body = await response.json()
 
     expect(response.status).toBe(409)
-    expect(body.error).toBe("No eligible salary employees found for this period")
+    expect(body.error).toBe("No active employees are in scope for this payroll period.")
     expect(body.details.warnings).toEqual([
       "No eligible employees found for this payroll period scope.",
+    ])
+    expect(prismaMock.$transaction).not.toHaveBeenCalled()
+  })
+
+  it("returns 409 with the employee skip reasons when nobody has an approved salary", async () => {
+    prismaMock.payrollPeriod.findUnique.mockResolvedValue(makePeriod())
+    prismaMock.employee.findMany.mockResolvedValue([
+      {
+        id: "emp-1",
+        name: "Ada Moyo",
+        employeeId: "EMP-001",
+        departmentId: null,
+        gradeId: null,
+        defaultCurrency: "USD",
+        taxStatus: "STANDARD",
+        dateOfBirth: null,
+        hasDisability: false,
+        overtimeHourlyRate: null,
+        restDays: [],
+      },
+    ])
+    prismaMock.compensationProfile.findMany.mockResolvedValue([])
+
+    const response = await POST(makeRequest({}), {
+      params: Promise.resolve({ id: "period-1" }),
+    })
+    const body = await response.json()
+
+    expect(response.status).toBe(409)
+    expect(body.error).toBe(
+      "No employee has a salary approved for this period. Set or update salaries, then generate the run again.",
+    )
+    expect(body.details.warnings).toEqual([
+      "Ada Moyo (EMP-001) skipped: no approved compensation profile.",
     ])
     expect(prismaMock.$transaction).not.toHaveBeenCalled()
   })

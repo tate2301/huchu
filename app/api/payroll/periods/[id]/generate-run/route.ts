@@ -330,8 +330,20 @@ export async function POST(
           warningCount: runDraft.warnings.length,
           statusCode: 409,
         })
-        return errorResponse("No eligible salary employees found for this period", 409, {
-          warnings: runDraft.warnings,
+        const warnings = runDraft.warnings
+        const noProfiles =
+          warnings.length > 0 &&
+          warnings.every((warning) => warning.includes("no approved compensation profile"))
+        const noEmployees =
+          warnings.length === 1 &&
+          warnings[0] === "No eligible employees found for this payroll period scope."
+        const message = noEmployees
+          ? "No active employees are in scope for this payroll period."
+          : noProfiles
+            ? "No employee has a salary approved for this period. Set or update salaries, then generate the run again."
+            : "No eligible salary employees found for this period"
+        return errorResponse(message, 409, {
+          warnings,
         })
       }
     }

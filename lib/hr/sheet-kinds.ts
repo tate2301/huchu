@@ -153,7 +153,7 @@ const hrEmployee: SheetKind = {
       grade: emp.grade ? { id: emp.grade.id, label: emp.grade.name, sub: emp.grade.code } : null,
       supervisor: emp.supervisor ? { id: emp.supervisor.id, label: emp.supervisor.name, sub: emp.supervisor.employeeId } : null,
       employmentType: KEY_TO_EMP_TYPE[emp.employmentType] ?? "Full time",
-      hireDate: emp.hireDate ? emp.hireDate.slice(0, 10) : todayIso(),
+      hireDate: emp.hireDate ? emp.hireDate.slice(0, 10) : null,
       salaryMode,
       usdSalary: usd > 0 ? String(usd) : "",
       zwgSalary: zwg > 0 ? String(zwg) : "",
@@ -243,14 +243,12 @@ const hrEmployee: SheetKind = {
       villageOfOrigin: str(v.villageOfOrigin) || "Unspecified",
       nextOfKinName: str(v.nextOfKinName) || "Not provided",
       nextOfKinPhone: str(v.nextOfKinPhone) || str(v.phone),
-      passportPhotoUrl: "",
       jobTitle: str(v.jobTitle) || null,
-      position: "GENERAL",
       departmentId: pickedId(v.department),
       gradeId: pickedId(v.grade),
       supervisorId: pickedId(v.supervisor),
       employmentType: EMP_TYPE_TO_KEY[str(v.employmentType)] ?? "FULL_TIME",
-      hireDate: v.hireDate || todayIso(),
+      hireDate: v.hireDate || (ctx.id ? null : todayIso()),
       defaultCurrency: v.salaryMode === "ZiG only" ? "ZWG" : "USD",
       bankName: v.payoutMethod === "Bank transfer" ? str(v.bankName) || null : null,
       bankAccountNumber: v.payoutMethod === "Bank transfer" ? str(v.bankAccountNumber) || null : null,
@@ -261,7 +259,7 @@ const hrEmployee: SheetKind = {
       nssaNumber: str(v.nssaNumber) || null,
       taxStatus: TAX_STATUS_TO_KEY[str(v.taxStatus)] ?? "STANDARD",
       hasDisability: Boolean(v.hasDisability),
-      ...(salaries.length > 0 ? { salaries, monthlySalary: salaries[0]!.monthlyAmount, salaryCurrency: salaries[0]!.currency } : {}),
+      ...(salaries.length > 0 ? { salaries } : {}),
     };
     return ctx.id
       ? { method: "PATCH", url: `/api/employees/${ctx.id}`, body }
