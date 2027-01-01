@@ -49,9 +49,10 @@ describe("the employee request body", () => {
   });
 
   it("clears the fields an edit may clear with null, and leaves the rest out", () => {
-    const body = employeeRequestBody(form({ mobileMoneyProvider: "" }), true);
+    const body = employeeRequestBody(form({ mobileMoneyProvider: "", hireDate: "" }), true);
     expect(body).toMatchObject({
       nationalIdNumber: null,
+      hireDate: null,
       departmentId: null,
       gradeId: null,
       supervisorId: null,

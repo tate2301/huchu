@@ -413,47 +413,57 @@ describe("the payroll track's writes", () => {
   });
 
   it("opens a period idempotently and never touches a closed one (SU-Gaps #11)", async () => {
-    // The run already opened December 2026: the same period comes back.
-    const first = await openPeriod(companyId, { year: 2026, month: 12 });
-    const second = await openPeriod(companyId, { year: 2026, month: 12 });
+    // The run above opened the current UTC month: the same period comes back.
+    const now = new Date();
+    const year = now.getUTCFullYear();
+    const month = now.getUTCMonth() + 1;
+    const first = await openPeriod(companyId, { year, month });
+    const second = await openPeriod(companyId, { year, month });
     expect(first.opened).toBe(false); // already open, not created
     expect(second.periodId).toBe(first.periodId);
 
+    const monthStart = new Date(Date.UTC(year, month - 1, 1));
+    const monthEnd = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
     const count = await prisma.accountingPeriod.count({
       where: {
         companyId,
-        startDate: { lte: new Date(Date.UTC(2026, 11, 31, 23, 59, 59, 999)) },
-        endDate: { gte: new Date(Date.UTC(2026, 11, 1)) },
+        startDate: { lte: monthEnd },
+        endDate: { gte: monthStart },
       },
     });
     expect(count).toBe(1);
 
     // A closed period is the books' answer: nothing is opened over it, and it
     // is not touched.
+    const nextYear = month === 12 ? year + 1 : year;
+    const nextMonth = month === 12 ? 1 : month + 1;
+    const nextStart = new Date(Date.UTC(year, month, 1));
+    const nextEnd = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
+    const closedAt = new Date(nextEnd.getTime() + 2 * 24 * 60 * 60 * 1000);
     const closed = await prisma.accountingPeriod.create({
       data: {
         companyId,
-        startDate: new Date(Date.UTC(2027, 0, 1)),
-        endDate: new Date(Date.UTC(2027, 0, 31, 23, 59, 59, 999)),
+        startDate: nextStart,
+        endDate: nextEnd,
         status: "CLOSED",
-        closedAt: new Date("2027-02-02T00:00:00.000Z"),
+        closedAt,
       },
       select: { id: true, closedAt: true },
     });
-    const overClosed = await openPeriod(companyId, { year: 2027, month: 1 });
+    const overClosed = await openPeriod(companyId, { year: nextYear, month: nextMonth });
     expect(overClosed).toEqual({ periodId: closed.id, status: "CLOSED", opened: false });
 
     const untouched = await prisma.accountingPeriod.findUniqueOrThrow({ where: { id: closed.id } });
     expect(untouched.status).toBe("CLOSED");
-    expect(untouched.closedAt?.toISOString()).toBe("2027-02-02T00:00:00.000Z");
+    expect(untouched.closedAt?.toISOString()).toBe(closedAt.toISOString());
 
     // And no OPEN period was quietly created alongside it.
     expect(
       await prisma.accountingPeriod.count({
         where: {
           companyId,
-          startDate: { lte: new Date(Date.UTC(2027, 0, 31, 23, 59, 59, 999)) },
-          endDate: { gte: new Date(Date.UTC(2027, 0, 1)) },
+          startDate: { lte: nextEnd },
+          endDate: { gte: nextStart },
         },
       }),
     ).toBe(1);

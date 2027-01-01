@@ -92,6 +92,27 @@ describe("a refused submit", () => {
       "Your role cannot change shifts and cash.",
     );
   });
+  it("shows the server's warnings instead of hiding them behind a generic refusal", () => {
+    expect(
+      submitFailure(
+        409,
+        {
+          error: "No employee has a salary approved for this period. Set or update salaries, then generate the run again.",
+          details: {
+            warnings: [
+              "Ada Moyo (EMP-001) skipped: no approved compensation profile.",
+              "Blessing Ncube (EMP-002) skipped: no approved compensation profile.",
+            ],
+          },
+        },
+        ids,
+      ),
+    ).toEqual({
+      fieldErrors: {},
+      footer:
+        "No employee has a salary approved for this period. Set or update salaries, then generate the run again. Ada Moyo (EMP-001) skipped: no approved compensation profile. (+1 more)",
+    });
+  });
 });
 
 describe("sections and lines", () => {

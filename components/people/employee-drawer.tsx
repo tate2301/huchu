@@ -63,6 +63,7 @@ export type EmployeeDrawerForm = {
 /** Optional fields the update route lets a person clear, with `null`. */
 const CLEARABLE = [
   "nationalIdNumber",
+  "hireDate",
   "departmentId",
   "gradeId",
   "supervisorId",
@@ -246,7 +247,7 @@ export function EmployeeDrawer({
         gradeId: employee.gradeId || "",
         supervisorId: employee.supervisorId || "",
         employmentType: (employee.employmentType as EmployeeDrawerForm["employmentType"]) || "FULL_TIME",
-        hireDate: employee.hireDate ? String(employee.hireDate).slice(0, 10) : new Date().toISOString().slice(0, 10),
+        hireDate: employee.hireDate ? String(employee.hireDate).slice(0, 10) : "",
         defaultCurrency: employee.defaultCurrency || "USD",
         isActive: employee.isActive,
         taxNumber: employee.taxNumber || "",

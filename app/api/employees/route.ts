@@ -24,6 +24,7 @@ import {
   resolveWorkspaceProfileForRoles,
 } from "@/lib/platform/vertical-roles"
 import { ROLES, type UserRole } from "@/lib/roles"
+import { resolveSalaryEffectiveFrom } from "@/lib/hr/payroll/salary-effective"
 import { EmployeeModule, Prisma } from "@prisma/client"
 
 const EMPLOYEE_MODULE_INPUT_VALUES = [
@@ -38,51 +39,52 @@ const EMPLOYEE_MODULE_INPUT_VALUES = [
 
 type EmployeeModuleInput = (typeof EMPLOYEE_MODULE_INPUT_VALUES)[number]
 
+const dateSchema = z
+  .string()
+  .datetime()
+  .or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/))
+
 const employeeSchema = z.object({
   name: z.string().min(1).max(200),
   phone: z.string().min(1).max(30),
-  nextOfKinName: z.string().trim().max(200).optional().default(""),
-  nextOfKinPhone: z.string().trim().max(30).optional().default(""),
-  passportPhotoUrl: z.string().trim().max(2048).optional().default(""),
-  nationalIdNumber: z.string().trim().min(1).max(100).optional(),
-  nationalIdDocumentUrl: z.string().min(1).max(2048).optional(),
-  villageOfOrigin: z.string().trim().max(200).optional().default(""),
-  jobTitle: z.string().trim().max(200).optional(),
+  nextOfKinName: z.string().trim().max(200).nullable().optional(),
+  nextOfKinPhone: z.string().trim().max(30).nullable().optional(),
+  passportPhotoUrl: z.string().trim().max(2048).nullable().optional(),
+  nationalIdNumber: z.union([z.string().trim().min(1).max(100), z.null()]).optional(),
+  nationalIdDocumentUrl: z.union([z.string().min(1).max(2048), z.null()]).optional(),
+  villageOfOrigin: z.string().trim().max(200).nullable().optional(),
+  jobTitle: z.string().trim().max(200).nullable().optional(),
   position: z.enum(EMPLOYEE_POSITION_VALUES).optional(),
-  departmentId: z.string().uuid().optional(),
-  gradeId: z.string().uuid().optional(),
-  supervisorId: z.string().uuid().optional(),
+  departmentId: z.string().uuid().nullable().optional(),
+  gradeId: z.string().uuid().nullable().optional(),
+  supervisorId: z.string().uuid().nullable().optional(),
   employmentType: z
     .enum(["FULL_TIME", "PART_TIME", "CONTRACT", "CASUAL"])
     .optional(),
-  hireDate: z
-    .string()
-    .datetime()
-    .or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/))
-    .optional(),
-  terminationDate: z
-    .string()
-    .datetime()
-    .or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/))
-    .optional(),
+  hireDate: dateSchema.nullable().optional(),
+  terminationDate: dateSchema.nullable().optional(),
   defaultCurrency: z.string().min(1).max(10).optional(),
   isActive: z.boolean().optional(),
-  taxNumber: z.string().trim().max(100).optional(),
-  nssaNumber: z.string().trim().max(100).optional(),
+  taxNumber: z.string().trim().max(100).nullable().optional(),
+  nssaNumber: z.string().trim().max(100).nullable().optional(),
   taxStatus: z.enum(["STANDARD", "EXEMPT", "CONTRACTOR"]).optional(),
-  dateOfBirth: z
-    .string()
-    .datetime()
-    .or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/))
-    .optional(),
+  dateOfBirth: dateSchema.nullable().optional(),
   hasDisability: z.boolean().optional(),
-  bankName: z.string().trim().max(100).optional(),
-  bankAccountNumber: z.string().trim().max(100).optional(),
-  bankBranchCode: z.string().trim().max(100).optional(),
-  mobileMoneyProvider: z.string().trim().max(100).optional(),
-  mobileMoneyNumber: z.string().trim().max(100).optional(),
+  bankName: z.string().trim().max(100).nullable().optional(),
+  bankAccountNumber: z.string().trim().max(100).nullable().optional(),
+  bankBranchCode: z.string().trim().max(100).nullable().optional(),
+  mobileMoneyProvider: z.string().trim().max(100).nullable().optional(),
+  mobileMoneyNumber: z.string().trim().max(100).nullable().optional(),
   monthlyAmount: z.number().nonnegative().optional(),
-  compensationTemplateId: z.string().uuid().optional(),
+  salaries: z
+    .array(
+      z.object({
+        currency: z.string().trim().min(2).max(10),
+        monthlyAmount: z.number().nonnegative(),
+      }),
+    )
+    .optional(),
+  compensationTemplateId: z.string().uuid().nullable().optional(),
   moduleAssignments: z
     .array(
       z.object({
@@ -540,6 +542,24 @@ export async function POST(request: NextRequest) {
     const terminationDate = validated.terminationDate
       ? new Date(validated.terminationDate)
       : undefined
+    const rawSalaryEntries =
+      validated.salaries && validated.salaries.length > 0
+        ? validated.salaries
+        : validated.monthlyAmount !== undefined && validated.monthlyAmount > 0
+          ? [{ currency: validated.defaultCurrency ?? "USD", monthlyAmount: validated.monthlyAmount }]
+          : []
+    const salaryByCurrency = new Map<string, { currency: string; monthlyAmount: number }>()
+    for (const entry of rawSalaryEntries) {
+      if (!(entry.monthlyAmount > 0)) continue
+      const currency = entry.currency.trim().toUpperCase()
+      salaryByCurrency.set(currency === "ZIG" ? "ZWG" : currency, {
+        currency: currency === "ZIG" ? "ZWG" : currency,
+        monthlyAmount: entry.monthlyAmount,
+      })
+    }
+    const salaryEntries = [...salaryByCurrency.values()]
+    const defaultCurrency = (validated.defaultCurrency ?? "USD").trim().toUpperCase()
+    const primarySalary = salaryByCurrency.get(defaultCurrency) ?? salaryEntries[0]
 
     const result = await prisma.$transaction(async (tx) => {
       let linkedUserId: string | undefined = validated.linkUserId
@@ -566,30 +586,30 @@ export async function POST(request: NextRequest) {
           userId: linkedUserId,
           name: validated.name,
           phone: validated.phone,
-          nextOfKinName: validated.nextOfKinName,
-          nextOfKinPhone: validated.nextOfKinPhone,
-          passportPhotoUrl: validated.passportPhotoUrl,
-          nationalIdNumber: validated.nationalIdNumber,
-          nationalIdDocumentUrl: validated.nationalIdDocumentUrl,
-          villageOfOrigin: validated.villageOfOrigin,
+          nextOfKinName: validated.nextOfKinName ?? "",
+          nextOfKinPhone: validated.nextOfKinPhone ?? "",
+          passportPhotoUrl: validated.passportPhotoUrl ?? "",
+          nationalIdNumber: validated.nationalIdNumber ?? undefined,
+          nationalIdDocumentUrl: validated.nationalIdDocumentUrl ?? undefined,
+          villageOfOrigin: validated.villageOfOrigin ?? "",
           jobTitle: validated.jobTitle?.trim() || undefined,
           position: validated.position ?? defaultPosition,
-          departmentId: validated.departmentId,
-          gradeId: validated.gradeId,
-          supervisorId: validated.supervisorId,
+          departmentId: validated.departmentId ?? undefined,
+          gradeId: validated.gradeId ?? undefined,
+          supervisorId: validated.supervisorId ?? undefined,
           employmentType: validated.employmentType ?? "FULL_TIME",
           hireDate,
           terminationDate,
           dateOfBirth: validated.dateOfBirth ? new Date(validated.dateOfBirth) : undefined,
           hasDisability: validated.hasDisability ?? false,
-          taxNumber: validated.taxNumber,
-          nssaNumber: validated.nssaNumber,
+          taxNumber: validated.taxNumber ?? undefined,
+          nssaNumber: validated.nssaNumber ?? undefined,
           taxStatus: validated.taxStatus ?? "STANDARD",
-          bankName: validated.bankName,
-          bankAccountNumber: validated.bankAccountNumber,
-          bankBranchCode: validated.bankBranchCode,
-          mobileMoneyProvider: validated.mobileMoneyProvider,
-          mobileMoneyNumber: validated.mobileMoneyNumber,
+          bankName: validated.bankName ?? undefined,
+          bankAccountNumber: validated.bankAccountNumber ?? undefined,
+          bankBranchCode: validated.bankBranchCode ?? undefined,
+          mobileMoneyProvider: validated.mobileMoneyProvider ?? undefined,
+          mobileMoneyNumber: validated.mobileMoneyNumber ?? undefined,
           defaultCurrency: validated.defaultCurrency ?? "USD",
           isActive: validated.isActive ?? true,
           companyId: session.user.companyId,
@@ -606,38 +626,43 @@ export async function POST(request: NextRequest) {
         },
       })
 
-      if (validated.monthlyAmount !== undefined && validated.monthlyAmount > 0) {
+      if (primarySalary) {
         await tx.fixedSalary.create({
           data: {
             employeeId: createdEmployee.id,
-            monthlyAmount: validated.monthlyAmount,
-            currency: validated.defaultCurrency ?? "USD",
+            monthlyAmount: primarySalary.monthlyAmount,
+            currency: primarySalary.currency,
             isActive: true,
           },
         })
-
-        if (!compensationTemplate) {
-          const now = new Date()
-          await tx.compensationProfile.create({
-            data: {
-              employeeId: createdEmployee.id,
-              baseAmount: validated.monthlyAmount,
-              currency: validated.defaultCurrency ?? "USD",
-              effectiveFrom: hireDate ?? now,
-              status: "ACTIVE",
-              workflowStatus: "APPROVED",
-              notes: "Initial monthly salary.",
-              createdById: session.user.id,
-              submittedById: session.user.id,
-              approvedById: session.user.id,
-              submittedAt: now,
-              approvedAt: now,
-            },
-          })
-        }
       }
 
       if (!compensationTemplate) {
+        if (salaryEntries.length > 0) {
+          const now = new Date()
+          const effectiveFrom = await resolveSalaryEffectiveFrom(
+            { companyId: session.user.companyId, hireDate },
+            tx,
+          )
+          for (const entry of salaryEntries) {
+            await tx.compensationProfile.create({
+              data: {
+                employeeId: createdEmployee.id,
+                baseAmount: entry.monthlyAmount,
+                currency: entry.currency,
+                effectiveFrom,
+                status: "ACTIVE",
+                workflowStatus: "APPROVED",
+                notes: "Initial monthly salary.",
+                createdById: session.user.id,
+                submittedById: session.user.id,
+                approvedById: session.user.id,
+                submittedAt: now,
+                approvedAt: now,
+              },
+            })
+          }
+        }
         return {
           employee: createdEmployee,
           linkedUserId: linkedUserId ?? null,
@@ -647,12 +672,16 @@ export async function POST(request: NextRequest) {
       }
 
       const now = new Date()
+      const effectiveFrom = await resolveSalaryEffectiveFrom(
+        { companyId: session.user.companyId, hireDate },
+        tx,
+      )
       const profile = await tx.compensationProfile.create({
         data: {
           employeeId: createdEmployee.id,
           baseAmount: compensationTemplate.baseAmount,
           currency: compensationTemplate.currency || createdEmployee.defaultCurrency,
-          effectiveFrom: hireDate ?? now,
+          effectiveFrom,
           status: "ACTIVE",
           workflowStatus: "APPROVED",
           notes: `Auto-applied from template ${compensationTemplate.name}.`,

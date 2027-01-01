@@ -173,8 +173,21 @@ export function submitFailure(status: number, payload: unknown, fieldIds: readon
   const body = (payload && typeof payload === "object" ? payload : {}) as {
     error?: unknown;
     fieldErrors?: Record<string, unknown>;
+    details?: unknown;
   };
   const message = typeof body.error === "string" && body.error.trim() ? body.error : null;
+  const rawWarnings =
+    body.details && typeof body.details === "object"
+      ? (body.details as { warnings?: unknown }).warnings
+      : null;
+  const warnings = Array.isArray(rawWarnings)
+    ? rawWarnings.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    : [];
+  const warningFooter = () => {
+    const first = warnings.length > 0 ? sentence(warnings[0]!) : null;
+    const more = warnings.length > 1 ? ` (+${warnings.length - 1} more)` : "";
+    return first ? `${first}${more}` : null;
+  };
   // 400 for a wrong value, 409 for one already taken ("There is already a category called Mixers.").
   if ((status === 400 || status === 409) && body.fieldErrors && typeof body.fieldErrors === "object") {
     const fieldErrors: Record<string, string> = {};
@@ -186,10 +199,19 @@ export function submitFailure(status: number, payload: unknown, fieldIds: readon
       else stray.push(value);
     }
     if (Object.keys(fieldErrors).length > 0) {
-      return { fieldErrors, footer: stray.length > 0 ? sentence(stray[0]!) : null };
+      return { fieldErrors, footer: stray.length > 0 ? sentence(stray[0]!) : warningFooter() };
     }
   }
-  return { fieldErrors: {}, footer: sentence(message ?? "That did not work. Nothing was saved; try again") };
+  const parts: string[] = [];
+  if (message) parts.push(sentence(message));
+  if (warnings.length > 0) {
+    parts.push(sentence(warnings[0]!));
+    if (warnings.length > 1) parts.push(`(+${warnings.length - 1} more)`);
+  }
+  return {
+    fieldErrors: {},
+    footer: parts.length > 0 ? parts.join(" ") : sentence("That did not work. Nothing was saved; try again"),
+  };
 }
 
 /** "SH-00243 open on the back till for Kuda Banda." */

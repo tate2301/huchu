@@ -51,9 +51,6 @@ export function CompensationDrawer({
   const [payMode, setPayMode] = React.useState<PayMode>("USD");
   const [usdAmount, setUsdAmount] = React.useState<string>("");
   const [zwgAmount, setZwgAmount] = React.useState<string>("");
-  const [effectiveFrom, setEffectiveFrom] = React.useState<string>(
-    new Date().toISOString().slice(0, 10),
-  );
   const [selectedTemplateId, setSelectedTemplateId] = React.useState<string>("");
   const [notes, setNotes] = React.useState<string>("");
   const [busy, setBusy] = React.useState<boolean>(false);
@@ -92,7 +89,6 @@ export function CompensationDrawer({
 
     setUsdAmount(initUsd);
     setZwgAmount(initZwg);
-    setEffectiveFrom(new Date().toISOString().slice(0, 10));
     setSelectedTemplateId("");
     setNotes("");
   }, [open, employee]);
@@ -251,15 +247,6 @@ export function CompensationDrawer({
               </Field>
             ) : null}
           </div>
-
-          <Field label="Effective date" htmlFor="comp-effective">
-            <Input
-              id="comp-effective"
-              type="date"
-              value={effectiveFrom}
-              onChange={(e) => setEffectiveFrom(e.target.value)}
-            />
-          </Field>
 
           {templates.length > 0 ? (
             <Field
